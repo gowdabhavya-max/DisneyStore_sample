@@ -1,0 +1,2 @@
+playwright>=1.66
+pytest-playwright>=0.10

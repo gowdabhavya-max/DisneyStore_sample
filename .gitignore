@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Playwright run output (regenerated every run)
+test-results/
+videos/
+trace.zip
+report.html
+results.xml
+
+# Editor settings (contain this PC's Python path)
+.vscode/
