@@ -26,7 +26,12 @@ if ($video) {
     # starts (VS Code's test discovery too), which would delete the video.
     New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'videos') | Out-Null
     $keep = Join-Path $PSScriptRoot ("videos\run-{0}.webm" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'))
-    Copy-Item $video.FullName $keep
+    # Re-package the video with a proper index and length (Playwright's raw
+    # WebM confuses Windows Media Player); fall back to a plain copy.
+    $ff = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'ms-playwright') -Recurse -Filter 'ffmpeg*.exe' -ErrorAction SilentlyContinue |
+        Select-Object -First 1 -ExpandProperty FullName
+    if ($ff) { & $ff -hide_banner -loglevel error -y -i $video.FullName -c copy -cues_to_front 1 $keep }
+    if (-not (Test-Path $keep)) { Copy-Item $video.FullName $keep }
     Write-Host "`nVideo saved: $keep" -ForegroundColor Green
     Start-Process msedge $keep
 }
