@@ -14,12 +14,13 @@ from disneystore_page import DisneyStore  # noqa: E402
 
 def main():
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False, slow_mo=300)
+        # Maximized window + no fixed page size, so it fits any screen.
+        browser = p.chromium.launch(headless=False, slow_mo=300, args=["--start-maximized"])
         context = browser.new_context(
-            viewport={"width": 1440, "height": 900},
+            no_viewport=True,
             locale="en-US",
             record_video_dir="videos",  # a .webm file is saved here when the browser closes
-            record_video_size={"width": 1440, "height": 900},
+            record_video_size={"width": 1280, "height": 720},
         )
         context.tracing.start(screenshots=True, snapshots=True)
         page = context.new_page()

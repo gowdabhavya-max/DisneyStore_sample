@@ -13,3 +13,6 @@ results.xml
 
 # Editor settings (contain this PC's Python path)
 .vscode/
+
+# Saved Disney login session (cookies) - private, never commit
+auth.json
