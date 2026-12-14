@@ -38,6 +38,8 @@ def find_browser() -> tuple[str, list[str]]:
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",  # macOS
+        shutil.which("google-chrome"),  # Linux
     ]
     for c in chrome:
         if c and os.path.exists(c):
@@ -46,6 +48,7 @@ def find_browser() -> tuple[str, list[str]]:
         shutil.which("msedge"),
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",  # macOS
     ]
     for c in edge:
         if c and os.path.exists(c):
