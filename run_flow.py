@@ -35,8 +35,8 @@ def main():
             print("2) Searching for 'Mickey ears'...")
             store.search("Mickey ears")
 
-            print("3) Selecting the first result...")
-            print("   Selected:", store.open_product(index=0))
+            print("3) Selecting a random in-stock result (not the first)...")
+            print("   Selected:", store.open_random_product())
 
             print("4) Adding to bag and going to checkout...")
             store.add_to_bag()

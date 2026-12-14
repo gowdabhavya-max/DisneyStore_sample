@@ -9,10 +9,15 @@ import random
 import re
 from pathlib import Path
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError, expect
 
 BASE_URL = "https://www.disneystore.com"
 SHOTS = Path(__file__).resolve().parent.parent / "screenshots"
+# Highest number shown by any bag counter on the page (desktop or compact header); 0 if none.
+BAG_COUNT_JS = (
+    "Math.max(0, ...Array.from(document.querySelectorAll('.minicart-quantity'),"
+    " e => parseInt(e.textContent.replace(/\\D/g, '')) || 0))"
+)
 
 
 class DisneyStore:
@@ -30,8 +35,11 @@ class DisneyStore:
             close.click(timeout=2_000)
         except Exception:
             pass
-        # If it is still there, remove the marketing overlay so the test can go on.
-        self.page.evaluate("document.getElementById('attentive_overlay')?.remove()")
+        # If it is still there, remove the pop-up and its overlay so the test can go on.
+        # (Both must go: Playwright waits for #attentive_creative to disappear after this handler.)
+        self.page.evaluate(
+            "['attentive_overlay', 'attentive_creative'].forEach(id => document.getElementById(id)?.remove())"
+        )
 
     def shot(self, name: str):
         self.page.screenshot(path=str(SHOTS / f"{name}.png"))
@@ -50,12 +58,19 @@ class DisneyStore:
             self.page.get_by_role("button", name=re.compile(r"reject all|decline", re.I)),
             self.page.get_by_role("button", name=re.compile(r"^close$|close dialog|no thanks", re.I)),
         ]
+        # is_visible() never waits (its timeout is ignored), so first give pop-ups
+        # up to 3 s to appear, then close whichever ones are showing.
+        any_popup = candidates[0].or_(candidates[1]).or_(candidates[2]).filter(visible=True).first
+        try:
+            any_popup.wait_for(state="visible", timeout=3_000)
+        except Exception:
+            return  # no pop-up this time
         for loc in candidates:
             try:
-                if loc.first.is_visible(timeout=3_000):
+                if loc.first.is_visible():
                     loc.first.click()
             except Exception:
-                pass  # popup not shown this time
+                pass  # closed already, or gone before the click
 
     # ---------- 2. Log in ----------
     def login_button(self):
@@ -183,9 +198,9 @@ class DisneyStore:
         # The page has two "Add to Bag" buttons (main + sticky bar); use the visible main one.
         add = self.page.locator("button.add-to-bag-button:visible").first
         expect(add).to_be_enabled(timeout=20_000)
-        # Success = a bag counter anywhere on the page (desktop or compact
-        # header) shows at least 1 item.
-        bag_count = self.page.locator(".minicart-quantity").filter(has_text=re.compile(r"[1-9]"))
+        # Success = the bag counter goes UP. (Checking only "at least 1" passed
+        # without the click working when a logged-in bag already had items.)
+        before = self.page.evaluate(BAG_COUNT_JS)
         for attempt in range(2):
             # On smaller screens the button sits at the bottom edge: bring it
             # fully into view and let the page settle before clicking.
@@ -193,11 +208,11 @@ class DisneyStore:
             self.page.wait_for_timeout(1_000)
             add.click()
             try:
-                expect(bag_count.first).to_be_attached(timeout=15_000)
+                self.page.wait_for_function(f"before => {BAG_COUNT_JS} > before", arg=before, timeout=15_000)
                 break
-            except AssertionError:
+            except PlaywrightTimeoutError:
                 if attempt == 1:
-                    raise AssertionError("Add to Bag didn't register - the bag count stayed at 0")
+                    raise AssertionError(f"Add to Bag didn't register - the bag count stayed at {before}")
                 print("\n(Add to Bag didn't register yet - clicking once more)")
         self.shot("05_added_to_bag")
 
